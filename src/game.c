@@ -2,6 +2,12 @@ typedef struct {
   u8 row;
   u8 col;
 } Position;
+
+typedef union {
+  Position position;
+  u16 key;
+} PositionUnion;
+
 create_slice_type(Position);
 
 typedef struct {
@@ -60,7 +66,7 @@ typedef struct {
 u8 ItemToAsciiMap[] = {'.', '#', '+', 'o', '*', '?',
                        'a', 'r', 'k', '?', '0', '1'};
 
-typedef enum {
+typedef enum : u8 {
   ActionStop = 0,
   ActionUp = 1,
   ActionDown = 2,
@@ -68,6 +74,8 @@ typedef enum {
   ActionRight = 4,
   ActionBomb = 5,
 } Action;
+
+create_slice_type(Action);
 
 RGBA ItemToColorMap[] = {
     [ItemPassage] = RGB(144, 224, 239),   // light blue

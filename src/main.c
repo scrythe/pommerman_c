@@ -18,9 +18,22 @@
 #include "board.c"
 #include "items.c"
 
+#include "forward.c"
+
 void reset(GameState *game_state, Xorshift64State *xorshift64_state, u64 seed) {
   if (seed != 0)
     xorshift64_state->x = seed;
+  for (u8 i = 0; i < 2; i++) {
+    game_state->agents[i] = (Agent){
+        .position = {},
+        .blast_strength = 1,
+        .ammo = 1,
+        .is_alive = true,
+        .can_kick = false,
+    };
+  }
+  game_state->agents[0].position = (Position){1, 1};
+  game_state->agents[1].position = (Position){board_size - 2, board_size - 2};
   make_board(game_state, xorshift64_state);
   make_items(game_state, xorshift64_state);
   memset(game_state->bombs, 0, max_bombs * sizeof(Bomb));
@@ -31,7 +44,39 @@ int main() {
   Xorshift64State xorshift64_state = {.x = 1242335};
   GameState game_state = {};
   reset(&game_state, &xorshift64_state, 0);
+  Action agents_action_buff[2] = {};
+  slice(Action) agents_action = {agents_action_buff, 0};
   print_state(&game_state);
+  while (true) {
+    while (agents_action.len < 2) {
+      switch (getchar()) {
+      default:
+        break;
+      case 'w': {
+        agents_action.ptr[agents_action.len] = ActionUp;
+        agents_action.len += 1;
+      } break;
+      case 's': {
+        agents_action.ptr[agents_action.len] = ActionDown;
+        agents_action.len += 1;
+      } break;
+      case 'a': {
+        agents_action.ptr[agents_action.len] = ActionLeft;
+        agents_action.len += 1;
+      } break;
+      case 'd': {
+        agents_action.ptr[agents_action.len] = ActionRight;
+        agents_action.len += 1;
+      } break;
+      }
+    }
+
+    agents_action.len = 0;
+    printf("new_state\n");
+    step(&game_state, &xorshift64_state,
+         (Action[2]){agents_action.ptr[0], agents_action.ptr[1]});
+    print_state(&game_state);
+  }
 
   // profile_begin;
   // profile_end;

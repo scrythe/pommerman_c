@@ -112,15 +112,11 @@ void make_board(GameState *game_state, Xorshift64State *xorshift64_state) {
   while (unaccessible_cells_n > 4) {
     memset(game_state->board, ItemPassage, total_board_cells);
 
-    Position agent0_pos = {.row = 1, .col = 1};
-    game_state->agents[0].position = agent0_pos;
-    game_state->board[agent0_pos.row * board_size + agent0_pos.col] =
-        ItemAgent0;
+    Position agent_pos = game_state->agents[0].position;
+    game_state->board[agent_pos.row * board_size + agent_pos.col] = ItemAgent0;
 
-    Position agent1_pos = {.row = board_size - 2, .col = board_size - 2};
-    game_state->agents[1].position = agent1_pos;
-    game_state->board[agent1_pos.row * board_size + agent1_pos.col] =
-        ItemAgent1;
+    agent_pos = game_state->agents[1].position;
+    game_state->board[agent_pos.row * board_size + agent_pos.col] = ItemAgent1;
 
     // ----------
 
