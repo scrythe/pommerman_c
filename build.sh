@@ -31,7 +31,8 @@ if [[ "${profile:-0}" == 1 ]]; then
   profile_flags="-DPROFILE=1"
 fi
 
-common_build_flags="-g -std=c99 $asan_flags -Wall -Werror -o build/pommerman src/main.c -lm $profile_flags"
+# optimised for Intel Core i5-6400
+common_build_flags="-g -std=c99 $asan_flags -Wall -Werror -o build/pommerman src/main.c -lm $profile_flags  -march=x86-64-v3 -mtune=skylake"
 if [[ "${release:-0}" == 1 ]]; then
   echo "[release mode]"
   compile="gcc -O2 $common_build_flags"
