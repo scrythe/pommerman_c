@@ -40,6 +40,11 @@ typedef double f64;
     u32 len;                                                                   \
   } slice_pointer(type)
 
+typedef struct {
+  i8 x;
+  i8 y;
+} Vec2I8;
+
 #define NANOSEC_PER_SEC 1e9
 #define NANOSEC_PER_MS 1e6
 #define MS_PER_SEC 1e3
