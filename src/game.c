@@ -26,9 +26,14 @@ typedef struct {
   u8 agent_owner;
 } Bomb;
 
+create_slice_type(Bomb);
+
 // only 20 inc ammo in game, so max 22 bombs
 // might even be lower
 #define max_bombs 22
+
+#define start_blast_strength 2
+#define start_bomb_life 2
 
 typedef enum : u8 {
   ItemPassage = 0,
@@ -45,13 +50,13 @@ typedef enum : u8 {
 
 typedef struct {
   Agent agents[2];
-  Bomb bombs[max_bombs];
+  Bomb bombs_buff[max_bombs];
+  slice(Bomb) bombs;
   // values are from Items enum
   Items board[total_board_cells];
   Items items[total_board_cells];
   u8 flames[total_board_cells];
   u16 steps_n;
-  u8 bombs_n;
 } GameState;
 
 typedef struct {

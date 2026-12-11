@@ -3,6 +3,7 @@
 #include <stdio.h>
 // #include <stdlib.h>
 #include <string.h>
+#include <sys/random.h>
 #include <time.h>
 #include <x86intrin.h>
 
@@ -21,12 +22,13 @@
 #include "forward.c"
 
 void reset(GameState *game_state, Xorshift64State *xorshift64_state, u64 seed) {
+  // memset(game_state, 0, sizeof(*game_state));
   if (seed != 0)
     xorshift64_state->x = seed;
   for (u8 i = 0; i < 2; i++) {
     game_state->agents[i] = (Agent){
         .position = {},
-        .blast_strength = 1,
+        .blast_strength = start_blast_strength,
         .ammo = 1,
         .is_alive = true,
         .can_kick = false,
@@ -36,14 +38,22 @@ void reset(GameState *game_state, Xorshift64State *xorshift64_state, u64 seed) {
   game_state->agents[1].position = (Position){board_size - 2, board_size - 2};
   make_board(game_state, xorshift64_state);
   make_items(game_state, xorshift64_state);
-  memset(game_state->bombs, 0, max_bombs * sizeof(Bomb));
+  // memset(game_state->bombs.ptr, 0, max_bombs * sizeof(Bomb));
+  game_state->bombs.len = 0;
   memset(game_state->flames, 0, total_board_cells);
+  game_state->steps_n = 0;
 }
 
 int main() {
-  Xorshift64State xorshift64_state = {.x = 1242335};
   GameState game_state = {};
-  reset(&game_state, &xorshift64_state, 0);
+  game_state.bombs.ptr = game_state.bombs_buff;
+
+  Xorshift64State xorshift64_state = {};
+  u64 seed = 0;
+  getrandom(&seed, sizeof(seed), 0);
+
+  reset(&game_state, &xorshift64_state, seed);
+
   Action agents_action_buff[2] = {};
   slice(Action) agents_action = {agents_action_buff, 0};
   print_state(&game_state);
@@ -52,6 +62,16 @@ int main() {
       switch (getchar()) {
       default:
         break;
+      case EOF:
+        goto done;
+      case ' ': {
+        agents_action.ptr[agents_action.len] = ActionStop;
+        agents_action.len += 1;
+      } break;
+      case 'b': {
+        agents_action.ptr[agents_action.len] = ActionBomb;
+        agents_action.len += 1;
+      } break;
       case 'w': {
         agents_action.ptr[agents_action.len] = ActionUp;
         agents_action.len += 1;
@@ -80,5 +100,6 @@ int main() {
 
   // profile_begin;
   // profile_end;
+done:
   return 0;
 }
