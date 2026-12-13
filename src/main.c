@@ -2,6 +2,8 @@
 // #include <math.h>
 #include <stdio.h>
 // #include <stdlib.h>
+// #include "raylib.h"
+#include "../vendor/raylib/include/raylib.h"
 #include <string.h>
 #include <sys/random.h>
 #include <time.h>
@@ -43,64 +45,95 @@ void reset(GameState *game_state, Xorshift64State *xorshift64_state, u64 seed) {
   game_state->steps_n = 0;
 }
 
+typedef struct {
+  KeyboardKey key;
+  Action action;
+} KeyBind;
+
+KeyBind KeyBindsPlayer1[6] = {
+    {KEY_W, ActionUp},    {KEY_S, ActionDown}, {KEY_A, ActionLeft},
+    {KEY_D, ActionRight}, {KEY_Q, ActionBomb}, {KEY_E, ActionStop},
+};
+
+KeyBind KeyBindsPlayer2[6] = {
+    {KEY_I, ActionUp},    {KEY_K, ActionDown}, {KEY_J, ActionLeft},
+    {KEY_L, ActionRight}, {KEY_U, ActionBomb}, {KEY_O, ActionStop},
+};
+
+Action get_action_1() {
+  for (u8 i = 0; i < 6; i++) {
+    KeyBind keybind = KeyBindsPlayer1[i];
+    if (IsKeyPressed(keybind.key)) {
+      return keybind.action;
+    }
+  }
+  return ActionNoAction;
+}
+
+Action get_action_2() {
+  for (u8 i = 0; i < 6; i++) {
+    KeyBind keybind = KeyBindsPlayer2[i];
+    if (IsKeyPressed(keybind.key)) {
+      return keybind.action;
+    }
+  }
+  return ActionNoAction;
+}
+
+// Action get_action_1() {}
+
 int main() {
   GameState game_state = {};
   game_state.bombs.ptr = game_state.bombs_buff;
 
   Xorshift64State xorshift64_state = {};
+  // u64 seed = 113245234023;
   u64 seed = 0;
   getrandom(&seed, sizeof(seed), 0);
 
   reset(&game_state, &xorshift64_state, seed);
 
-  Action agents_action_buff[2] = {};
-  slice(Action) agents_action = {agents_action_buff, 0};
-  print_state(&game_state);
+  u16 cell_size = 50;
+  u16 screenWidth = cell_size * 11;
+  u16 screenHeight = cell_size * 11;
+  InitWindow(screenWidth, screenHeight, "pommerman");
+  SetTargetFPS(15);
+
   bool is_running = true;
-  while (is_running) {
-    while (agents_action.len < 2) {
-      switch (getchar()) {
-      default:
-        break;
-      case EOF:
-        goto done;
-      case ' ': {
-        agents_action.ptr[agents_action.len] = ActionStop;
-        agents_action.len += 1;
-      } break;
-      case 'b': {
-        agents_action.ptr[agents_action.len] = ActionBomb;
-        agents_action.len += 1;
-      } break;
-      case 'w': {
-        agents_action.ptr[agents_action.len] = ActionUp;
-        agents_action.len += 1;
-      } break;
-      case 's': {
-        agents_action.ptr[agents_action.len] = ActionDown;
-        agents_action.len += 1;
-      } break;
-      case 'a': {
-        agents_action.ptr[agents_action.len] = ActionLeft;
-        agents_action.len += 1;
-      } break;
-      case 'd': {
-        agents_action.ptr[agents_action.len] = ActionRight;
-        agents_action.len += 1;
-      } break;
+  Action agents_action[2] = {ActionNoAction, ActionNoAction};
+
+  while (!WindowShouldClose()) {
+    if (is_running) {
+      if (IsKeyPressed(KEY_W)) {
+        u8 i = 0;
+      }
+      if (agents_action[0] == ActionNoAction)
+        agents_action[0] = get_action_1();
+      if (agents_action[1] == ActionNoAction)
+        agents_action[1] = get_action_2();
+
+      if ((agents_action[0] != ActionNoAction) &&
+          (agents_action[1] != ActionNoAction)) {
+        step(&game_state, &xorshift64_state, agents_action);
+        is_running =
+            game_state.agents[0].is_alive & game_state.agents[1].is_alive;
+        agents_action[0] = ActionNoAction;
+        agents_action[1] = ActionNoAction;
       }
     }
 
-    agents_action.len = 0;
-    printf("new_state\n");
-    step(&game_state, &xorshift64_state,
-         (Action[2]){agents_action.ptr[0], agents_action.ptr[1]});
-    print_state(&game_state);
-    is_running = game_state.agents[0].is_alive & game_state.agents[1].is_alive;
+    BeginDrawing();
+    ClearBackground(BLACK);
+    for (u8 i = 0; i < board_size; i++) {
+      for (u8 j = 0; j < board_size; j++) {
+        Items board_cell = game_state.board[i * board_size + j];
+        Color color = ItemToColorMap[board_cell];
+        DrawRectangle(cell_size * j, cell_size * i, cell_size, cell_size,
+                      color);
+      }
+    }
+    EndDrawing();
   }
 
-  // profile_begin;
-  // profile_end;
-done:
-  return 0;
+  CloseWindow();
 }

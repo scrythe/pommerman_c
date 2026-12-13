@@ -62,15 +62,6 @@ typedef struct {
   u16 steps_n;
 } GameState;
 
-typedef struct {
-  u8 r;
-  u8 g;
-  u8 b;
-  u8 a;
-} RGBA;
-
-#define RGB(r, g, b) (RGBA){r, g, b, 255}
-
 u8 ItemToAsciiMap[] = {'.', '#', '+', 'o', '*', '?',
                        'a', 'r', 'k', '?', '0', '1'};
 
@@ -81,28 +72,29 @@ typedef enum : u8 {
   ActionLeft = 3,
   ActionRight = 4,
   ActionBomb = 5,
+  ActionNoAction = 6, // for raylib (look at while loop)
 } Action;
 
 create_slice_type(Action);
 
-RGBA ItemToColorMap[] = {
-    [ItemPassage] = RGB(144, 224, 239),   // light blue
-    [ItemRigid] = RGB(0, 180, 216),       // blue
-    [ItemWood] = RGB(202, 240, 248),      // white
-    [ItemBomb] = RGB(255, 188, 66),       // red
-    [ItemFlames] = RGB(247, 146, 86),     // orange
-    [5] = RGB(255, 166, 158),             // pink
-    [ItemExtraBomb] = RGB(255, 188, 66),  // yellow
-    [ItemIncrRange] = RGB(117, 221, 221), // green
-    [ItemKick] = RGB(0, 150, 199),        // dark blue
-    [9] = RGB(255, 166, 158),             // pink
-    [ItemAgent0] = RGB(3, 4, 94),         // really dark blue
-    [ItemAgent1] = RGB(143, 45, 86)       // really dark red,
+Color ItemToColorMap[] = {
+    [ItemPassage] = (Color){144, 224, 239, 255},   // light blue
+    [ItemRigid] = (Color){0, 180, 216, 255},       // blue
+    [ItemWood] = (Color){202, 240, 248, 255},      // white
+    [ItemBomb] = (Color){255, 188, 66, 255},       // red
+    [ItemFlames] = (Color){247, 146, 86, 255},     // orange
+    [5] = (Color){255, 166, 158, 255},             // pink
+    [ItemExtraBomb] = (Color){255, 188, 66, 255},  // yellow
+    [ItemIncrRange] = (Color){117, 221, 221, 255}, // green
+    [ItemKick] = (Color){0, 150, 199, 255},        // dark blue
+    [9] = (Color){255, 166, 158, 255},             // pink
+    [ItemAgent0] = (Color){3, 4, 94, 255},         // really dark blue
+    [ItemAgent1] = (Color){143, 45, 86, 255}       // really dark red,
 };
 
-RGBA BoolToColorMap[2] = {{}, RGB(255, 255, 255)};
+Color BoolToColorMap[2] = {{0, 0, 0, 255}, {255, 255, 255, 255}};
 
-void print_colored_ansi_cell(RGBA color) {
+void print_colored_ansi_cell(Color color) {
   printf("\033[48;2;%d;%d;%dm  \033[0m", color.r, color.g, color.b);
 }
 

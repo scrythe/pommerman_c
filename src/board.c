@@ -28,9 +28,9 @@ void print_seen_board(bool seen_cells_board[total_board_cells]) {
     for (u8 j = 0; j < board_size; j++) {
       bool is_seen = seen_cells_board[i * board_size + j];
       if (is_seen) {
-        print_colored_ansi_cell((RGBA){.r = 255, .g = 255, .b = 255});
+        print_colored_ansi_cell((Color){.r = 255, .g = 255, .b = 255});
       } else {
-        print_colored_ansi_cell((RGBA){.r = 0, .g = 0, .b = 0});
+        print_colored_ansi_cell((Color){.r = 0, .g = 0, .b = 0});
       }
     }
     printf("\n");
