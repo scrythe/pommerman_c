@@ -34,7 +34,7 @@ create_slice_type(Bomb);
 
 #define start_blast_strength 2
 #define start_bomb_life 9
-#define start_flames_life 2
+#define start_flames_life 3
 
 typedef enum : u8 {
   ItemPassage = 0,

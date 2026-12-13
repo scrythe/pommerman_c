@@ -27,6 +27,8 @@ Position calc_new_pos(GameState *game_state, Position current_pos,
   }
   Items cell_item = game_state->board[new_pos.row * board_size + new_pos.col];
   // TODO: allow movement into bomb and handle that in a later stage
+  // NOTE: agent0 places bomb, next step agent0 moves away and agent1 moves to
+  // agent0 old pos that has bomb on it, allowed however
   if ((cell_item == ItemRigid) || (cell_item == ItemWood) ||
       (cell_item == ItemBomb)) {
     new_pos = current_pos;
@@ -84,46 +86,50 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
     agents_new_pos[1] = agents_current_pos[1];
   }
 
-  // handle bomb action
-  // use bomb_pointer_grid for later when exploding bombs
-  // pointer so it can be replaced from array (see later)
-  bool bomb_bool_grid[total_board_cells] = {};
-  Bomb *bomb_pointer_grid[total_board_cells] = {};
+  // ---------- handle bomb action ----------
+  // use bomb_index_grid for later when exploding bombs
+  // index so it can be replaced from array (see later)
+  // TODO: index+1 so0 means no bomb
+  u8 bomb_index_grid[total_board_cells] = {};
   for (u8 i = 0; i < game_state->bombs.len; i++) {
     Position bomb_position = game_state->bombs.ptr[i].position;
-    bomb_bool_grid[bomb_position.row * board_size + bomb_position.col] = true;
-    bomb_pointer_grid[bomb_position.row * board_size + bomb_position.col] =
-        &game_state->bombs.ptr[i];
+    bomb_index_grid[bomb_position.row * board_size + bomb_position.col] = i + 1;
   }
 
   for (u8 agent_id = 0; agent_id < 2; agent_id++) {
     Position agent_current_pos = agents_current_pos[agent_id].position;
-    bool has_already_bomb = bomb_bool_grid[agent_current_pos.row * board_size +
-                                           agent_current_pos.col];
+    bool has_already_bomb = bomb_index_grid[agent_current_pos.row * board_size +
+                                            agent_current_pos.col];
     // TODO: also handle ammo
     if ((agents_action[agent_id] == ActionBomb) && !has_already_bomb) {
       game_state->bombs.ptr[game_state->bombs.len] = (Bomb){
           .position = agent_current_pos,
-          .life = start_bomb_life,
+          .life = start_bomb_life + 1,
           .blast_strength = start_blast_strength,
           .moving_direction = 0,
           .agent_owner = agent_id,
       };
+      game_state->bombs.len += 1;
+      // inc before so its index+1
       // maybe unnecessary since user will die anyway when it explodes due to
       // fire but whatever
-      bomb_bool_grid[agent_current_pos.row * board_size +
-                     agent_current_pos.col] = true;
-      bomb_pointer_grid[agent_current_pos.row * board_size +
-                        agent_current_pos.col] =
-          &game_state->bombs.ptr[game_state->bombs.len];
-      game_state->bombs.len += 1;
+      bomb_index_grid[agent_current_pos.row * board_size +
+                      agent_current_pos.col] = game_state->bombs.len;
     }
   }
 
-  // ---------- handle bombs ----------
+  // ---------- handle bombs explosion ----------
+  u8 exploding_bombs_buf[max_bombs] = {};
+  slice(u8) exploding_bombs = {exploding_bombs_buf, 0};
 
-  Bomb exploding_bombs_buf[max_bombs] = {};
-  slice(Bomb) exploding_bombs = {exploding_bombs_buf, 0};
+  // bombs removed at end so that exploding_bombs indexes point to correct bomb
+  // includes bombs that are "exploding"
+  //
+  // bit misleading maybe, but its to avoid having two bombs in
+  // exploding_bombs list (e.g. bombs a and b get added, in chain reaction
+  // loop, bomb a activates b and now b is in loop twice, so just check if b
+  // is exploded beforehand instead)
+  bool exploded_bombs[max_bombs] = {};
 
   for (u8 i = 0; i < game_state->bombs.len; i++) {
     game_state->bombs.ptr[i].life -= 1;
@@ -138,34 +144,30 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
     bool is_exploding = (bomb.life == 0) || in_flame;
 
     if (is_exploding) {
-      game_state->bombs.len -= 1;
-      game_state->bombs.ptr[i] = game_state->bombs.ptr[game_state->bombs.len];
-      // check bomb at i (i-1+1) (was last bomb in array before) at next loop
-      // iteration
-      i -= 1;
-
-      exploding_bombs.ptr[exploding_bombs.len] = bomb;
+      exploding_bombs.ptr[exploding_bombs.len] = i;
       exploding_bombs.len += 1;
+      exploded_bombs[i] = true;
     }
   }
 
   // bombs (flames) can activate other bombs
   // continue until no bomb exploded
   // sorta while loop because len is inc when new bombs come
+
+  // NOTE: flames added at end, so that two bombs exploding together does not
+  // break past wood (flame breaks wood, another bomb can now blow up past wood,
+  // not wanted behaviour)
+
   for (u8 i = 0; i < exploding_bombs.len; i++) {
-    Bomb exploding_bomb = exploding_bombs.ptr[i];
+    u8 exploding_bomb_i = exploding_bombs.ptr[i];
+    Bomb exploding_bomb = game_state->bombs.ptr[exploding_bomb_i];
     Position exploding_bomb_pos = exploding_bomb.position;
     exploding_bombs.len -= 1;
     exploding_bombs.ptr[i] = exploding_bombs.ptr[exploding_bombs.len];
     // check bomb at i (i-1+1) (was last bomb in array before) at next loop
     // iteration
     i -= 1;
-    bomb_bool_grid[exploding_bomb_pos.row * board_size +
-                   exploding_bomb_pos.col] = false;
 
-    game_state
-        ->board[exploding_bomb_pos.row * board_size + exploding_bomb_pos.col] =
-        ItemPassage;
     game_state
         ->flames[exploding_bomb_pos.row * board_size + exploding_bomb_pos.col] =
         start_flames_life;
@@ -204,24 +206,49 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
         }
         game_state->flames[fire_pos.row * board_size + fire_pos.col] =
             start_flames_life;
-        game_state->board[fire_pos.row * board_size + fire_pos.col] =
-            ItemFlames;
+        // game_state->board[fire_pos.row * board_size + fire_pos.col] =
+        //     ItemFlames;
 
-        // TODO: could load from bomb_pointer_grid instead and save load but
-        // will prob need to handle some other stuff aswell
-        if (bomb_bool_grid[fire_pos.row * board_size + fire_pos.col]) {
-          Bomb *bomb_on_fire_cell =
-              bomb_pointer_grid[fire_pos.row * board_size + fire_pos.col];
-          exploding_bombs.ptr[exploding_bombs.len] = *bomb_on_fire_cell;
+        // zero when nonexistant
+        u8 bomb_on_fire_cell_i =
+            bomb_index_grid[fire_pos.row * board_size + fire_pos.col];
+        if (bomb_on_fire_cell_i) {
+          bomb_on_fire_cell_i -= 1;
+
+          // bomb already processed/"exploded"
+          if (exploded_bombs[bomb_on_fire_cell_i])
+            continue;
+
+          exploded_bombs[bomb_on_fire_cell_i] = true;
+
+          // Bomb bomb_on_fire_cell =
+          // game_state->bombs.ptr[bomb_on_fire_cell_i];
+
+          exploding_bombs.ptr[exploding_bombs.len] = bomb_on_fire_cell_i;
           exploding_bombs.len += 1;
-
-          game_state->bombs.len -= 1;
-          *bomb_on_fire_cell = game_state->bombs.ptr[game_state->bombs.len];
         }
         if (board_item == ItemWood)
           goto i_loop;
       }
-    i_loop:
+    i_loop:;
+    }
+  }
+
+  // remove bombs that exploded
+  u8 w = 0;
+  for (u8 r = 0; r < game_state->bombs.len; r++) {
+    if (!exploded_bombs[r]) {
+      game_state->bombs.ptr[w] = game_state->bombs.ptr[r];
+      w += 1;
+    }
+  }
+  game_state->bombs.len = w;
+
+  // ---------- draw flames ----------
+  for (u8 i = 0; i < board_size; i++) {
+    for (u8 j = 0; j < board_size; j++) {
+      if (game_state->flames[i * board_size + j])
+        game_state->board[i * board_size + j] = ItemFlames;
     }
   }
 
