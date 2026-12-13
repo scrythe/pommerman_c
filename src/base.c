@@ -53,8 +53,13 @@ create_slice_type(u8);
 
 #define make_string(string) (slice(u8)){.ptr = (u8 *)string, sizeof(string) - 1}
 
-f64 Haversine_ReferenceHaversine(f64 X0, f64 Y0, f64 X1, f64 Y1,
-                                 f64 EarthRadius);
+// typeof to avoid double evaluation
+#define min(a, b)                                                              \
+  ({                                                                           \
+    __typeof__(a) _a = a;                                                      \
+    __typeof__(b) _b = b;                                                      \
+    _a < _b ? _a : _b;                                                         \
+  })
 
 #ifdef BUILD_DEBUG
 #define assert(val)                                                            \

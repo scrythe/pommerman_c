@@ -86,6 +86,30 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
     agents_new_pos[1] = agents_current_pos[1];
   }
 
+  // ---------- update movement and pickup item ----------
+  for (u8 agent_id = 0; agent_id < 2; agent_id++) {
+    Position agent_pos = agents_new_pos[agent_id].position;
+    game_state->agents[agent_id].position = agent_pos;
+    Items board_item =
+        game_state->board[agent_pos.row * board_size + agent_pos.col];
+    switch (board_item) {
+    default:
+      break;
+    case ItemExtraBomb:
+      game_state->agents[agent_id].ammo =
+          min(game_state->agents[agent_id].ammo + 1, max_ammo);
+      break;
+    case ItemIncrRange:
+      game_state->agents[agent_id].blast_strength = min(
+          game_state->agents[agent_id].blast_strength + 1, max_blast_strength);
+      ;
+      break;
+    case ItemKick:
+      game_state->agents[agent_id].can_kick = true;
+      break;
+    }
+  }
+
   // ---------- handle bomb action ----------
   // use bomb_index_grid for later when exploding bombs
   // index so it can be replaced from array (see later)
@@ -101,11 +125,12 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
     bool has_already_bomb = bomb_index_grid[agent_current_pos.row * board_size +
                                             agent_current_pos.col];
     // TODO: also handle ammo
-    if ((agents_action[agent_id] == ActionBomb) && !has_already_bomb) {
+    if ((agents_action[agent_id] == ActionBomb) && !has_already_bomb &&
+        game_state->agents[agent_id].ammo > 0) {
       game_state->bombs.ptr[game_state->bombs.len] = (Bomb){
           .position = agent_current_pos,
           .life = start_bomb_life + 1,
-          .blast_strength = start_blast_strength,
+          .blast_strength = game_state->agents[agent_id].blast_strength,
           .moving_direction = 0,
           .agent_owner = agent_id,
       };
@@ -115,6 +140,7 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
       // fire but whatever
       bomb_index_grid[agent_current_pos.row * board_size +
                       agent_current_pos.col] = game_state->bombs.len;
+      game_state->agents[agent_id].ammo -= 1;
     }
   }
 
@@ -240,11 +266,15 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
     if (!exploded_bombs[r]) {
       game_state->bombs.ptr[w] = game_state->bombs.ptr[r];
       w += 1;
+    } else {
+      u8 agent_id = game_state->bombs.ptr[r].agent_owner;
+      game_state->agents[agent_id].ammo =
+          min(game_state->agents[agent_id].ammo + 1, max_ammo);
     }
   }
   game_state->bombs.len = w;
 
-  // ---------- draw flames ----------
+  //  draw flames
   for (u8 i = 0; i < board_size; i++) {
     for (u8 j = 0; j < board_size; j++) {
       if (game_state->flames[i * board_size + j])
@@ -259,11 +289,13 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
         ItemBomb;
   }
 
-  // draw agents
+  // draw agents or kill when on flame
   for (u8 agent_id = 0; agent_id < 2; agent_id++) {
-    Position agent_new_pos = agents_new_pos[agent_id].position;
-    game_state->agents[agent_id].position = agent_new_pos;
-    game_state->board[agent_new_pos.row * board_size + agent_new_pos.col] =
-        ItemAgent0 + agent_id;
+    Position agent_pos = game_state->agents[agent_id].position;
+    if (game_state->flames[agent_pos.row * board_size + agent_pos.col])
+      game_state->agents[agent_id].is_alive = false;
+    else
+      game_state->board[agent_pos.row * board_size + agent_pos.col] =
+          ItemAgent0 + agent_id;
   }
 }

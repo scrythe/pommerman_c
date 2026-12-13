@@ -13,7 +13,6 @@
 
 #define board_size 11
 #define total_board_cells (board_size * board_size)
-#define max_ammo 10
 #include "game.c"
 
 #include "board.c"
@@ -57,7 +56,8 @@ int main() {
   Action agents_action_buff[2] = {};
   slice(Action) agents_action = {agents_action_buff, 0};
   print_state(&game_state);
-  while (true) {
+  bool is_running = true;
+  while (is_running) {
     while (agents_action.len < 2) {
       switch (getchar()) {
       default:
@@ -96,6 +96,7 @@ int main() {
     step(&game_state, &xorshift64_state,
          (Action[2]){agents_action.ptr[0], agents_action.ptr[1]});
     print_state(&game_state);
+    is_running = game_state.agents[0].is_alive & game_state.agents[1].is_alive;
   }
 
   // profile_begin;

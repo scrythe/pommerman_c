@@ -28,9 +28,11 @@ typedef struct {
 
 create_slice_type(Bomb);
 
+#define max_ammo 10
+#define max_blast_strength 10
 // only 20 inc ammo in game, so max 22 bombs
 // might even be lower
-#define max_bombs 22
+#define max_bombs (2 * (max_ammo + 1))
 
 #define start_blast_strength 2
 #define start_bomb_life 9
