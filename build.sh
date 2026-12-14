@@ -32,17 +32,25 @@ if [[ "${profile:-0}" == 1 ]]; then
 fi
 
 # optimised for Intel Core i5-6400
-common_build_flags="-Ivendor/raylib/include -g -std=c99 $asan_flags -Wall -Werror -o build/pommerman src/main.c vendor/raylib/linux-amd64/libraylib.a -lX11 -lm $profile_flags  -march=x86-64-v3 -mtune=skylake"
-if [[ "${release:-0}" == 1 ]]; then
+compiles=()
+common_build_flags="-g -std=c99 $asan_flags -Wall -Werror -lX11 -lm $profile_flags  -march=x86-64-v3 -mtune=skylake"
+if [[ "${lib:-0}" == 1 ]]; then
+  compiles+=("gcc -O0 $common_build_flags -shared -fPIC src/library.c -Wno-unused-variable -Wno-unused-but-set-variable -o build/library.part.so -DBUILD_DEBUG=1")
+  compiles+=("mv build/library.part.so build/library.so")
+elif [[ "${release:-0}" == 1 ]]; then
   echo "[release mode]"
-  compile="gcc -O2 $common_build_flags"
+  compiles+=("gcc -O2 $common_build_flags src/main.c vendor/raylib/linux-amd64/libraylib.a -o build/pommerman")
 else
   echo "[debug mode]"
-  compile="gcc -O0 $common_build_flags -Wno-unused-variable -Wno-unused-but-set-variable -DBUILD_DEBUG=1"
+  compiles+=("gcc -O0 $common_build_flags -shared -fPIC src/library.c -Wno-unused-variable -Wno-unused-but-set-variable -o build/library.part.so -DBUILD_DEBUG=1")
+  compiles+=("mv build/library.part.so build/library.so")
+  compiles+=("gcc -O0 $common_build_flags src/main.c -rdynamic -Wl,--whole-archive vendor/raylib/linux-amd64/libraylib.a -Wl,--no-whole-archive  -Wno-unused-variable -Wno-unused-but-set-variable -o build/pommerman -DBUILD_DEBUG=1")
 fi
 
 echo "[building pommerman]"
-$compile
+for compile in "${compiles[@]}"; do
+  $compile
+done
 
 if [[ "${run:-0}" == "1" ]]; then
   echo "[running pommerman]"

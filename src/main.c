@@ -4,46 +4,24 @@
 // #include <stdlib.h>
 // #include "raylib.h"
 #include "../vendor/raylib/include/raylib.h"
+#include "dlfcn.h"
 #include <string.h>
 #include <sys/random.h>
 #include <time.h>
 #include <x86intrin.h>
 
-#define IS_MAIN
+// #define IS_MAIN
+// #include "profile.c"
+#ifdef BUILD_DEBUG
 #include "base.c"
-#include "profile.c"
+#include "game.h"
+#include "sys/stat.h"
+#else
+#include "library.c"
+#endif
 
 #define board_size 11
 #define total_board_cells (board_size * board_size)
-#include "game.c"
-
-#include "board.c"
-#include "items.c"
-
-#include "forward.c"
-
-void reset(GameState *game_state, Xorshift64State *xorshift64_state, u64 seed) {
-  // memset(game_state, 0, sizeof(*game_state));
-  if (seed != 0)
-    xorshift64_state->x = seed;
-  for (u8 i = 0; i < 2; i++) {
-    game_state->agents[i] = (Agent){
-        .position = {},
-        .blast_strength = start_blast_strength,
-        .ammo = 1,
-        .is_alive = true,
-        .can_kick = false,
-    };
-  }
-  game_state->agents[0].position = (Position){1, 1};
-  game_state->agents[1].position = (Position){board_size - 2, board_size - 2};
-  make_board(game_state, xorshift64_state);
-  make_items(game_state, xorshift64_state);
-  // memset(game_state->bombs.ptr, 0, max_bombs * sizeof(Bomb));
-  game_state->bombs.len = 0;
-  memset(game_state->flames, 0, total_board_cells);
-  game_state->steps_n = 0;
-}
 
 typedef struct {
   KeyboardKey key;
@@ -80,9 +58,38 @@ Action get_action_2() {
   return ActionNoAction;
 }
 
-// Action get_action_1() {}
+#ifdef BUILD_DEBUG
+typedef struct {
+  void *lib_handle;
+  u64 last_change;
+} Library;
+
+void load_library(Library *library, __typeof__(reset) **reset,
+                  __typeof__(step) **step) {
+  struct stat stats;
+  stat("build/library.so", &stats);
+  u64 modified_time =
+      stats.st_mtim.tv_sec * NANOSEC_PER_SEC + stats.st_mtim.tv_nsec;
+  if (modified_time > library->last_change) {
+    printf("reloaded\n");
+    library->last_change = modified_time;
+    if (library->lib_handle)
+      dlclose(library->lib_handle);
+    library->lib_handle = dlopen("build/library.so", RTLD_NOW);
+    *reset = dlsym(library->lib_handle, "reset");
+    *step = dlsym(library->lib_handle, "step");
+  }
+}
+#endif
 
 int main() {
+#ifdef BUILD_DEBUG
+  Library library = {};
+  __typeof__(reset) *reset;
+  __typeof__(step) *step;
+  load_library(&library, &reset, &step);
+#endif
+
   GameState game_state = {};
   game_state.bombs.ptr = game_state.bombs_buff;
 
@@ -103,10 +110,15 @@ int main() {
   Action agents_action[2] = {ActionNoAction, ActionNoAction};
 
   while (!WindowShouldClose()) {
+#ifdef BUILD_DEBUG
+    load_library(&library, &reset, &step);
+#endif
+
+    if (IsKeyPressed(KEY_R)) {
+      is_running = true;
+      reset(&game_state, &xorshift64_state, seed);
+    }
     if (is_running) {
-      if (IsKeyPressed(KEY_W)) {
-        u8 i = 0;
-      }
       if (agents_action[0] == ActionNoAction)
         agents_action[0] = get_action_1();
       if (agents_action[1] == ActionNoAction)

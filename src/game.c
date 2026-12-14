@@ -1,106 +1,8 @@
-typedef struct {
-  u8 row;
-  u8 col;
-} Position;
-
-typedef union {
-  Position position;
-  u16 key;
-} PositionUnion;
-
-create_slice_type(Position);
-
-typedef struct {
-  Position position;
-  u8 blast_strength;
-  u8 ammo;
-  bool is_alive;
-  bool can_kick;
-} Agent;
-
-typedef struct {
-  Position position;
-  u8 life;
-  u8 blast_strength;
-  u8 moving_direction;
-  u8 agent_owner;
-} Bomb;
-
-create_slice_type(Bomb);
-
-#define max_ammo 10
-#define max_blast_strength 10
-// only 20 inc ammo in game, so max 22 bombs
-// might even be lower
-#define max_bombs (2 * (max_ammo + 1))
-
-#define start_blast_strength 2
-#define start_bomb_life 9
-#define start_flames_life 3
-
-typedef enum : u8 {
-  ItemPassage = 0,
-  ItemRigid = 1,
-  ItemWood = 2,
-  ItemBomb = 3,
-  ItemFlames = 4,
-  ItemExtraBomb = 6,
-  ItemIncrRange = 7,
-  ItemKick = 8,
-  ItemAgent0 = 10,
-  ItemAgent1 = 11,
-} Items;
-
-typedef struct {
-  Agent agents[2];
-  Bomb bombs_buff[max_bombs];
-  slice(Bomb) bombs;
-  // values are from Items enum
-  Items board[total_board_cells];
-  Items items[total_board_cells];
-  u8 flames[total_board_cells];
-  u16 steps_n;
-} GameState;
-
-u8 ItemToAsciiMap[] = {'.', '#', '+', 'o', '*', '?',
-                       'a', 'r', 'k', '?', '0', '1'};
-
-typedef enum : u8 {
-  ActionStop = 0,
-  ActionUp = 1,
-  ActionDown = 2,
-  ActionLeft = 3,
-  ActionRight = 4,
-  ActionBomb = 5,
-  ActionNoAction = 6, // for raylib (look at while loop)
-} Action;
-
-create_slice_type(Action);
-
-Color ItemToColorMap[] = {
-    [ItemPassage] = (Color){144, 224, 239, 255},   // light blue
-    [ItemRigid] = (Color){0, 180, 216, 255},       // blue
-    [ItemWood] = (Color){202, 240, 248, 255},      // white
-    [ItemBomb] = (Color){255, 188, 66, 255},       // red
-    [ItemFlames] = (Color){247, 146, 86, 255},     // orange
-    [5] = (Color){255, 166, 158, 255},             // pink
-    [ItemExtraBomb] = (Color){255, 188, 66, 255},  // yellow
-    [ItemIncrRange] = (Color){117, 221, 221, 255}, // green
-    [ItemKick] = (Color){0, 150, 199, 255},        // dark blue
-    [9] = (Color){255, 166, 158, 255},             // pink
-    [ItemAgent0] = (Color){3, 4, 94, 255},         // really dark blue
-    [ItemAgent1] = (Color){143, 45, 86, 255}       // really dark red,
-};
-
-Color BoolToColorMap[2] = {{0, 0, 0, 255}, {255, 255, 255, 255}};
+#include "game.h"
 
 void print_colored_ansi_cell(Color color) {
   printf("\033[48;2;%d;%d;%dm  \033[0m", color.r, color.g, color.b);
 }
-
-typedef struct {
-  u64 x;
-} Xorshift64State;
 
 u64 xorshift64(Xorshift64State *rand_state) {
   u64 x = rand_state->x;
@@ -109,4 +11,27 @@ u64 xorshift64(Xorshift64State *rand_state) {
   x = x ^ (x << 5);
   rand_state->x = x;
   return x;
+}
+
+void reset(GameState *game_state, Xorshift64State *xorshift64_state, u64 seed) {
+  // memset(game_state, 0, sizeof(*game_state));
+  if (seed != 0)
+    xorshift64_state->x = seed;
+  for (u8 i = 0; i < 2; i++) {
+    game_state->agents[i] = (Agent){
+        .position = {},
+        .blast_strength = start_blast_strength,
+        .ammo = 1,
+        .is_alive = true,
+        .can_kick = false,
+    };
+  }
+  game_state->agents[0].position = (Position){1, 1};
+  game_state->agents[1].position = (Position){board_size - 2, board_size - 2};
+  make_board(game_state, xorshift64_state);
+  make_items(game_state, xorshift64_state);
+  // memset(game_state->bombs.ptr, 0, max_bombs * sizeof(Bomb));
+  game_state->bombs.len = 0;
+  memset(game_state->flames, 0, total_board_cells);
+  game_state->steps_n = 0;
 }
