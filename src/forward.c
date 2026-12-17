@@ -1,7 +1,7 @@
 #include <stdbool.h>
 
 Position calc_new_pos(GameState *game_state, Position current_pos,
-                      Action agent_action) {
+                      Action agent_action, bool can_kick) {
   Position new_pos = current_pos;
   switch (agent_action) {
   default:
@@ -28,9 +28,11 @@ Position calc_new_pos(GameState *game_state, Position current_pos,
   Items cell_item = game_state->board[new_pos.row * board_size + new_pos.col];
   // TODO: allow movement into bomb and handle that in a later stage
   // NOTE: agent0 places bomb, next step agent0 moves away and agent1 moves to
-  // agent0 old pos that has bomb on it, allowed however
+  // agent0 old pos that has bomb on it, this shouldn't be allowed (since bomb
+  // on cell)
+
   if ((cell_item == ItemRigid) || (cell_item == ItemWood) ||
-      (cell_item == ItemBomb)) {
+      (!can_kick && (cell_item == ItemBomb))) {
     new_pos = current_pos;
   }
   return new_pos;
@@ -64,6 +66,12 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
       {.position = game_state->agents[1].position},
   };
   PositionUnion agents_new_pos[2] = {};
+
+  slice(Position) bombs_new_pos = {
+      .ptr = (Position[max_bombs]){},
+      .len = game_state->bombs.len,
+  };
+
   for (u8 agent_id = 0; agent_id < 2; agent_id++) {
     Position agent_current_pos = agents_current_pos[agent_id].position;
     game_state
@@ -71,7 +79,14 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
         ItemPassage;
 
     agents_new_pos[agent_id].position =
-        calc_new_pos(game_state, agent_current_pos, agents_action[agent_id]);
+        calc_new_pos(game_state, agent_current_pos, agents_action[agent_id],
+                     game_state->agents[agent_id].can_kick);
+  }
+
+  for (u8 i = 0; i < game_state->bombs.len; i++) {
+    bombs_new_pos.ptr[i] =
+        calc_new_pos(game_state, game_state->bombs.ptr[i].position,
+                     game_state->bombs.ptr[i].moving_direction, false);
   }
 
   // intersect
@@ -131,7 +146,7 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
           .position = agent_current_pos,
           .life = start_bomb_life + 1,
           .blast_strength = game_state->agents[agent_id].blast_strength,
-          .moving_direction = 0,
+          .moving_direction = ActionStop,
           .agent_owner = agent_id,
       };
       game_state->bombs.len += 1;
@@ -145,8 +160,10 @@ void step(GameState *game_state, Xorshift64State *xorshift64_state,
   }
 
   // ---------- handle bombs explosion ----------
-  u8 exploding_bombs_buf[max_bombs] = {};
-  slice(u8) exploding_bombs = {exploding_bombs_buf, 0};
+  slice(u8) exploding_bombs = {
+      .ptr = (u8[max_bombs]){},
+      .len = 0,
+  };
 
   // bombs removed at end so that exploding_bombs indexes point to correct bomb
   // includes bombs that are "exploding"

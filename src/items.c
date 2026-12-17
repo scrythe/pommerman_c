@@ -2,8 +2,10 @@
 
 void make_items(GameState *game_state, Xorshift64State *xorshift64_state) {
   memset(game_state->items, 0, total_board_cells);
-  Position wood_cells_buf[total_board_cells] = {};
-  slice(Position) wood_cells = {wood_cells_buf, 0};
+  slice(Position) wood_cells = {
+      .ptr = (Position[total_board_cells]){},
+      .len = 0,
+  };
   for (u8 i = 0; i < board_size; i++) {
     for (u8 j = 0; j < board_size; j++) {
       if (game_state->board[i * board_size + j] == ItemWood) {

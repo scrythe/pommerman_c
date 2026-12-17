@@ -44,7 +44,10 @@ u8 flood_fill_dfs(GameState *game_state, Position start_pos) {
 
   bool seen_cells_board[total_board_cells] = {};
   Position flood_fill_stack_buf[2 * total_board_cells] = {start_pos};
-  slice(Position) flood_fill_stack = {.ptr = flood_fill_stack_buf, .len = 1};
+  slice(Position) flood_fill_stack = {
+      .ptr = (Position[2 * total_board_cells]){},
+      .len = 1,
+  };
   while (flood_fill_stack.len > 0) {
     flood_fill_stack.len -= 1;
     Position current_cell_pos = flood_fill_stack.ptr[flood_fill_stack.len];
@@ -120,9 +123,10 @@ void make_board(GameState *game_state, Xorshift64State *xorshift64_state) {
 
     // ----------
 
-    Position possible_wall_coords_buf[total_board_cells] = {};
-    slice(Position)
-        possible_wall_coords = {.ptr = possible_wall_coords_buf, .len = 0};
+    slice(Position) possible_wall_coords = {
+        .ptr = (Position[total_board_cells]){},
+        .len = 0,
+    };
 
     for (u8 row = 0; row < board_size; row++) {
       for (u8 col = 0; col < board_size; col++) {

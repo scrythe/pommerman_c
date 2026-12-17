@@ -10,6 +10,16 @@ typedef union {
 
 create_slice_type(Position);
 
+typedef enum : u8 {
+  ActionStop = 0,
+  ActionUp = 1,
+  ActionDown = 2,
+  ActionLeft = 3,
+  ActionRight = 4,
+  ActionBomb = 5,
+  ActionNoAction = 6, // for raylib (look at while loop)
+} Action;
+
 typedef struct {
   Position position;
   u8 blast_strength;
@@ -22,7 +32,7 @@ typedef struct {
   Position position;
   u8 life;
   u8 blast_strength;
-  u8 moving_direction;
+  Action moving_direction;
   u8 agent_owner;
 } Bomb;
 
@@ -56,8 +66,10 @@ typedef enum : u8 {
 
 typedef struct {
   Agent agents[2];
-  Bomb bombs_buff[max_bombs];
-  slice(Bomb) bombs;
+  struct {
+    Bomb ptr[max_bombs];
+    u32 len;
+  } bombs;
   // values are from Items enum
   Items board[total_board_cells];
   Items items[total_board_cells];
@@ -67,16 +79,6 @@ typedef struct {
 
 u8 ItemToAsciiMap[] = {'.', '#', '+', 'o', '*', '?',
                        'a', 'r', 'k', '?', '0', '1'};
-
-typedef enum : u8 {
-  ActionStop = 0,
-  ActionUp = 1,
-  ActionDown = 2,
-  ActionLeft = 3,
-  ActionRight = 4,
-  ActionBomb = 5,
-  ActionNoAction = 6, // for raylib (look at while loop)
-} Action;
 
 create_slice_type(Action);
 

@@ -45,6 +45,14 @@ typedef struct {
   i8 y;
 } Vec2I8;
 
+#define array(type, len) concat(concat(type, Array), len)
+
+#define create_array_type(type, len)                                           \
+  typedef struct {                                                             \
+    type ptr[len];                                                             \
+    u32 len;                                                                   \
+  } array(type, len)
+
 #define NANOSEC_PER_SEC 1e9
 #define NANOSEC_PER_MS 1e6
 #define MS_PER_SEC 1e3

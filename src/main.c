@@ -91,7 +91,6 @@ int main() {
 #endif
 
   GameState game_state = {};
-  game_state.bombs.ptr = game_state.bombs_buff;
 
   Xorshift64State xorshift64_state = {};
   // u64 seed = 113245234023;
